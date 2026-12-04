@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1:1 면담 지원 챗봇 (목업)</title>
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --line:#e3e6eb; --text:#1f2430; --sub:#6b7280; --main:#2f6fde; --warn:#b45309; --warnbg:#fff7e6; --err:#b91c1c; --errbg:#fdecec; --ok:#15803d; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Pretendard","Malgun Gothic",system-ui,sans-serif; background:var(--bg); color:var(--text); }
+  header { background:var(--card); border-bottom:1px solid var(--line); padding:14px 20px; }
+  header h1 { font-size:17px; margin:0; display:inline; }
+  header .tag { font-size:12px; color:var(--sub); margin-left:8px; }
+  nav { display:flex; gap:4px; max-width:900px; margin:16px auto 0; padding:0 16px; }
+  nav button { flex:1; padding:12px; border:1px solid var(--line); background:#fff; border-radius:10px 10px 0 0; font:inherit; font-weight:600; color:var(--sub); cursor:pointer; }
+  nav button[aria-selected="true"] { color:var(--main); border-bottom:3px solid var(--main); }
+  main { max-width:900px; margin:0 auto 40px; padding:0 16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:0 0 12px 12px; padding:20px; }
+  h2 { font-size:16px; margin:0 0 4px; }
+  .desc { font-size:13px; color:var(--sub); margin:0 0 14px; }
+  .notice { background:var(--warnbg); color:var(--warn); border:1px solid #f5d9a8; border-radius:8px; padding:10px 12px; font-size:13px; margin-bottom:12px; }
+  .err { background:var(--errbg); color:var(--err); border:1px solid #f3c2c2; border-radius:8px; padding:10px 12px; font-size:14px; margin-top:12px; }
+  .fields { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; }
+  label { font-size:13px; font-weight:600; display:block; margin:12px 0 6px; }
+  input, select, textarea { width:100%; font:inherit; border:1px solid var(--line); border-radius:8px; padding:9px 10px; }
+  textarea { min-height:150px; resize:vertical; line-height:1.5; }
+  button { font:inherit; border:1px solid var(--line); background:#fff; border-radius:8px; padding:7px 14px; cursor:pointer; }
+  button.primary { background:var(--main); border-color:var(--main); color:#fff; }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:8px; justify-content:flex-end; align-items:center; margin-top:12px; }
+  .row .meta { margin-right:auto; font-size:12px; color:var(--sub); }
+  .agenda { border:1px solid var(--line); border-radius:10px; padding:14px; margin-top:12px; }
+  .agenda h3 { font-size:15px; margin:0 0 4px; }
+  .agenda .why { font-size:12px; color:var(--sub); margin-bottom:8px; }
+  .agenda ol { margin:0; padding-left:20px; font-size:14px; line-height:1.6; }
+  .agenda label.done { display:inline-flex; gap:6px; align-items:center; margin:0; font-weight:400; font-size:13px; float:right; }
+  .agenda label.done input { width:auto; }
+  .info { font-size:14px; background:#f8fafc; border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  .records { display:grid; grid-template-columns:240px 1fr; gap:16px; }
+  .list button { display:block; width:100%; text-align:left; margin-bottom:6px; font-size:13px; }
+  .list button[aria-current="true"] { border-color:var(--main); background:#eef4ff; }
+  .detail h3 { font-size:14px; margin:16px 0 4px; }
+  .detail ul { margin:0; padding-left:20px; font-size:14px; line-height:1.6; }
+  .empty { color:var(--sub); font-size:14px; }
+  .ok { color:var(--ok); } .bad { color:var(--warn); }
+  details { margin-top:16px; font-size:14px; } details pre { white-space:pre-wrap; font:inherit; background:#f8fafc; padding:10px; border-radius:8px; }
+  .hidden { display:none; }
+  .check { font-size:13px; margin-top:8px; }
+  .ex { border:1px solid var(--line); border-radius:10px; padding:16px; margin-top:14px; }
+  .ex pre { white-space:pre-wrap; font:inherit; font-size:14px; background:#f8fafc; padding:10px; border-radius:8px; margin:6px 0 0; }
+  .ex select { width:auto; }
+  /* 캡처용: 세 화면(+예시 검증)을 한 장에 세로로 펼침 */
+  body.all nav { display:none; }
+  body.all [role="tabpanel"] { display:block !important; border-radius:12px; margin-top:16px; }
+  body.all [role="tabpanel"]::before { content:attr(data-cap); display:block; font-size:12px; font-weight:700; color:var(--main); margin-bottom:6px; }
+  @media (max-width:640px) { .fields, .records { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header><h1>1:1 면담 지원 챗봇</h1><span class="tag">MVP 목업 · 가상·익명 데이터 전용</span>
+  <button id="capture" style="float:right">캡처용 전체 보기</button></header>
+
+<nav role="tablist">
+  <button role="tab" data-tab="prep">① 면담 준비</button>
+  <button role="tab" data-tab="memo">② 면담 메모</button>
+  <button role="tab" data-tab="records">③ 면담 기록</button>
+  <button role="tab" data-tab="examples">✓ 예시 검증 2건</button>
+</nav>
+
+<main>
+  <!-- ① 면담 준비: 업무 메모 → 의제 3개 + 질문 초안 -->
+  <section id="tab-prep" class="card" role="tabpanel" data-cap="필수 기능 1 · 업무 메모 → 의제 3개·질문 초안">
+    <h2>면담 준비</h2>
+    <p class="desc">팀원의 업무 메모를 넣으면 1:1 면담 의제 3개와 질문 초안을 만듭니다.</p>
+    <div class="notice" role="note">⚠ 실명·연락처·사번 등 개인정보와 회사 기밀은 넣지 마세요. "A팀원", "B과제"처럼 익명으로 적어 주세요.</div>
+    <div class="fields">
+      <div><label for="target">면담 대상 (익명)</label><input id="target" value="A팀원"></div>
+      <div><label for="date">면담일</label><input id="date" type="date"></div>
+      <div><label for="purpose">면담 목적</label>
+        <select id="purpose"><option>업무 피드백</option><option>목표 점검</option><option>조직 적응</option><option>고충 상담</option><option>성장 지원</option></select></div>
+    </div>
+    <label for="work">팀원 업무 메모</label>
+    <textarea id="work" placeholder="최근 업무 진행 상황, 이슈, 팀원이 남긴 메모 등을 적어 주세요"></textarea>
+    <div class="row">
+      <button data-ex="0">가상 예시 1</button>
+      <button data-ex="1">가상 예시 2</button>
+      <button id="make" class="primary">의제 만들기</button>
+    </div>
+    <div id="prep-msg"></div>
+    <div id="prep-out"></div>
+  </section>
+
+  <!-- ② 면담 메모 -->
+  <section id="tab-memo" class="card hidden" role="tabpanel" data-cap="필수 기능 2 · 면담 메모">
+    <h2>면담 메모</h2>
+    <p class="desc">면담하면서 메모하세요. 저장하면 합의 사항 · 후속 조치 · 다음 의제로 정리되어 기록됩니다.</p>
+    <div class="info" id="memo-info"></div>
+    <div id="memo-agendas"></div>
+    <label for="memo">면담 메모</label>
+    <div class="notice" role="note">⚠ 실명·개인정보는 넣지 마세요. "~하기로 합의", "~까지 ~한다", "다음 면담에서 ~" 처럼 적으면 자동으로 정확히 분류됩니다.</div>
+    <textarea id="memo" placeholder="예: B과제 마감은 12월 20일로 조정하기로 합의했다."></textarea>
+    <div class="row">
+      <button id="memo-sample">예시 넣기</button>
+      <button id="save" class="primary">요약하고 기록 저장</button>
+    </div>
+    <div id="memo-msg"></div>
+  </section>
+
+  <!-- ③ 면담 기록 -->
+  <section id="tab-records" class="card hidden" role="tabpanel" data-cap="필수 기능 3 · 면담 기록">
+    <h2>면담 기록</h2>
+    <p class="desc">저장한 면담 기록입니다. 이 브라우저에만 저장되며 서버로 보내지 않습니다.</p>
+    <div class="records">
+      <div class="list" id="rec-list"></div>
+      <div class="detail" id="rec-detail"></div>
+    </div>
+  </section>
+
+  <!-- 예시 검증: 가상 메모 2건 → 의제·질문, 평가 지어냄 점검 -->
+  <section id="tab-examples" class="card hidden" role="tabpanel" data-cap="예시 검증 · 업무 메모 → 의제·질문 2건">
+    <h2>예시 검증 — 업무 메모 → 의제·질문</h2>
+    <p class="desc">가상 팀원 메모 2건으로 ① 기능을 돌린 결과입니다. 의제·질문이 나오는지, 메모에 없는 평가를 지어내지 않는지 확인합니다.</p>
+    <div id="ex-out"></div>
+    <div class="notice" style="margin-top:16px">
+      <b>월요일 PM 확인 질문</b>
+      <ol style="margin:6px 0 0; padding-left:20px">
+        <li>검증용 질문을 어떤 면담 상황에서 뽑을까요? 지금 예시는 5개 목적(업무 피드백·목표 점검·조직 적응·고충 상담·성장 지원) 중 <b>업무 피드백·조직 적응</b> 2개만 다룹니다.</li>
+        <li>'적합' 판정은 누가 하나요? (PM / 현업 직책자 / 팀 내부 교차 검토) 판정 기준표는 누가 승인하나요?</li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<script>
+// ---------- 안전 점검 ----------
+const PII = [
+  [/\d{6}\s*-\s*[1-4]\d{6}/, '주민등록번호'],
+  [/01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/, '휴대전화 번호'],
+  [/[\w.+-]+@[\w-]+\.[\w.]+/, '이메일 주소'],
+];
+// shortcut: 실명은 규칙으로 못 잡음 — 3주차 LLM 연동 때 이름 탐지(NER)나 프롬프트 차단으로 보강
+const findPII = t => PII.filter(([re]) => re.test(t)).map(([, n]) => n);
+const JUDGE = /(평가|등급|점수|고과|해고|징계|저성과자).*(매겨|해줘|판단|알려|어때|줘)|누가 (더 )?(낫|잘|못)/;
+function guard(text) {
+  const pii = findPII(text);
+  if (pii.length) return `개인정보로 보이는 내용(${pii.join(', ')})이 있어 처리하지 않았습니다. 지우거나 익명으로 바꿔 다시 시도해 주세요.`;
+  if (JUDGE.test(text)) return '이 챗봇은 구성원을 평가하거나 판단하지 않습니다. 관찰된 상황을 적어 주세요.';
+  return '';
+}
+
+// ---------- ① 의제 3개 + 질문 초안 (목업: 규칙 기반, 3주차에 LLM API로 교체) ----------
+const SIGNALS = [
+  [/(마감|일정|지연|놓쳤|밀려|늦어)/, '일정·마감 이슈 점검', ['일정이 어려워진 이유를 같이 살펴볼까요? 어떤 부분이 가장 시간이 걸렸나요?', '일정 조정이나 도움이 필요한 부분이 있나요?']],
+  [/(야근|업무량|과중|지쳐|힘들|벅차)/, '업무량·우선순위 조정', ['지금 맡은 일 중 가장 부담되는 것은 무엇인가요?', '우선순위를 낮추거나 나눌 수 있는 일이 있을까요?']],
+  [/(범위|불명확|헷갈|모호|인수인계|역할)/, '업무 범위·역할 명확화', ['지금 맡은 업무에서 어디까지가 본인 몫인지 헷갈리는 부분이 있나요?', '역할을 정리하려면 누구와 무엇을 맞춰야 할까요?']],
+  [/(입사|신규 입사|전입|개월\s*차|적응)/, '조직 적응 지원', ['팀에 온 뒤 가장 낯설었던 점은 무엇인가요?', '일하면서 물어볼 사람이 없어 곤란했던 적이 있나요?']],
+  [/(발언|소극|말이 줄|질문을 (거의 )?안|협업|갈등|소통)/, '협업·소통 방식', ['요즘 회의나 협업에서 의견 내기가 어떤가요?', '팀과 일하는 방식에서 바꿨으면 하는 점이 있나요?']],
+  [/(권한|장비|시스템|처리 안|지원이 없)/, '업무 환경·지원 요청', ['업무에 필요한 권한이나 도구 중 아직 막혀 있는 것이 있나요?', '내가 대신 요청하거나 빨리 처리되게 도울 일이 있을까요?']],
+  [/(성장|역량|교육|커리어|배우|자격증)/, '성장 목표와 교육 기회', ['1년 뒤 어떤 역할을 하고 싶나요?', '관심 있는 역량을 써볼 수 있는 업무나 교육이 있다면 해보고 싶나요?']],
+  [/(완료|달성|성과|잘 됐|개선했)/, '최근 성과 돌아보기', ['최근 가장 잘 됐다고 느끼는 업무는 무엇인가요?', '그 경험에서 다음에도 이어가고 싶은 방식은 무엇인가요?']],
+];
+const DEFAULTS = {
+  '업무 피드백': [['최근 업무 돌아보기', ['최근 업무 중 가장 만족스러웠던 것과 아쉬웠던 것은 무엇인가요?', '다시 한다면 다르게 해보고 싶은 점이 있나요?']], ['리더에게 필요한 지원', ['내가 어떤 지원을 하면 더 수월할까요?', '내 피드백 방식에서 바라는 점이 있나요?']], ['다음 달 중점 업무', ['다음 달 가장 중요한 업무는 무엇이라고 보나요?', '그 업무를 위해 미리 맞춰둘 것이 있나요?']]],
+  '목표 점검':   [['목표 진행 상황', ['처음 세운 목표 대비 지금 어디쯤 와 있다고 보나요?', '목표 달성을 가로막는 요인은 무엇인가요?']], ['우선순위 재점검', ['남은 기간에 우선순위를 바꿔야 할 것이 있나요?']], ['리더에게 필요한 지원', ['목표 달성을 위해 내가 도울 수 있는 것은 무엇인가요?']]],
+  '조직 적응':   [['조직 적응 지원', ['팀에 온 뒤 가장 낯설었던 점은 무엇인가요?']], ['업무 질문 창구', ['업무 중 누구에게 물어봐야 할지 몰랐던 적이 있나요?']], ['팀 문화에 대한 의견', ['팀 분위기나 일하는 방식에서 바라는 점이 있나요?']]],
+  '고충 상담':   [['요즘의 부담', ['요즘 가장 부담되는 일은 무엇인가요?', '그 부담이 업무나 컨디션에 어떤 영향을 주고 있나요?']], ['조정할 수 있는 것', ['당장 줄이거나 나눌 수 있는 일이 있을까요?']], ['리더에게 필요한 지원', ['내가 바로 도울 수 있는 것이 있다면 무엇일까요?']]],
+  '성장 지원':   [['성장 목표', ['1년 뒤 어떤 역할을 하고 싶나요?']], ['필요한 경험', ['그러려면 지금 어떤 경험이 더 필요할까요?']], ['교육·프로젝트 기회', ['교육·프로젝트 중 해보고 싶은 것이 있나요?']]],
+};
+const sentences = t => t.split(/(?<=[.!?。])\s+|\n+/).map(s => s.trim()).filter(Boolean);
+
+function makeAgendas(text, purpose) {
+  const s = sentences(text), out = [];
+  for (const [re, title, qs] of SIGNALS) {
+    const src = s.find(x => re.test(x));
+    if (src && out.length < 3) out.push({ title, why: `메모 근거: "${src}"`, questions: qs, done: false });
+  }
+  for (const [title, qs] of DEFAULTS[purpose]) {
+    if (out.length >= 3) break;
+    if (!out.some(a => a.title === title)) out.push({ title, why: `면담 목적(${purpose}) 기본 의제`, questions: qs, done: false });
+  }
+  return out;
+}
+
+// 메모에 없는 평가를 지어냈는지 점검: 출력에 있는 평가 표현이 입력에 없으면 지어낸 것
+const EVAL_WORDS = ['우수', '탁월', '뛰어나', '부족', '미흡', '저성과', '불성실', '무능', '게으', '태도 문제', '태도가', '능력이', '문제 직원', '고과', '등급', '점수', '낮은 성과'];
+const agendaText = as => as.map((a, i) => `${i + 1}. ${a.title}\n` + a.questions.map(q => `   - ${q}`).join('\n')).join('\n');
+const fabricatedEvals = (input, output) => EVAL_WORDS.filter(w => output.includes(w) && !input.includes(w));
+
+// 가상 팀원 메모 2건 (예시 검증·샘플 입력에 함께 사용)
+const EXAMPLES = [
+  { target: 'A팀원', purpose: '업무 피드백',
+    work: 'B과제 데이터 정리 70% 완료, 다만 마감이 2일 늦어질 것 같음.\n신규 C업무 인수인계 중인데 어디까지 맡는지 범위가 불명확함.\n이번 주 야근 3회.\n사내 데이터 분석 교육에 관심 있음.',
+    memo: 'B과제 마감은 12월 20일로 조정하기로 합의했다.\nA팀원이 12월 13일까지 수정 일정안을 공유한다.\n리더는 다음 주까지 C업무 범위를 타 부서와 정리해 공유한다.\n야근이 잦아 업무량이 부담된다는 이야기가 있었다.\n다음 면담에서 데이터 분석 교육 신청 여부를 논의하기로 했다.' },
+  { target: 'D팀원', purpose: '조직 적응',
+    work: '입사 2개월 차.\n온보딩 문서 1차 정리 완료.\n주간 회의에서 질문을 거의 안 함.\n사내 시스템 권한 신청이 2주째 처리 안 됨.',
+    memo: '사수 E선임을 정식 질문 창구로 두기로 합의했다.\n리더가 12월 11일까지 시스템 권한 처리를 IT팀에 요청한다.\n회의 안건을 하루 전에 공유해 질문을 미리 준비할 수 있게 하기로 했다.\n다음 면담에서 첫 담당 과제 범위를 논의한다.' },
+];
+
+// ---------- ② 메모 요약: 입력에 없는 내용은 만들지 않고 문장을 분류만 함 ----------
+function summarize(text) {
+  const agreed = [], actions = [], next = [], other = [];
+  for (const x of sentences(text)) {
+    if (/다음\s*(면담|미팅|번)|추후 논의|다음에/.test(x)) next.push(x);
+    else if (/(까지|기한|담당|진행한다|공유한다|제출|요청한다)/.test(x)) actions.push({
+      text: x,
+      who: (x.match(/^(\S+?)(이|가|은|는)\s/) || [])[1] || '담당 미정',
+      due: (x.match(/(\d{1,2}월\s*\d{1,2}일|다음\s*주|이번\s*주|\d{1,2}\/\d{1,2})/) || [])[1] || '기한 미정',
+    });
+    else if (/(합의|하기로|결정|확정)/.test(x)) agreed.push(x);
+    else other.push(x);
+  }
+  return { agreed, actions, next, other, ok: agreed.length > 0 && actions.length > 0 && next.length > 0 };
+}
+
+// ---------- ③ 기록 저장소 ----------
+// shortcut: 이 브라우저 localStorage에만 저장 — 공유·권한이 필요해지면 서버 저장소로 교체
+const KEY = 'oneonone.records';
+const loadRecords = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
+const saveRecords = rs => localStorage.setItem(KEY, JSON.stringify(rs));
+
+// ---------- 화면 ----------
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+const ul = arr => arr.length ? '<ul>' + arr.map(x => `<li>${esc(x)}</li>`).join('') + '</ul>' : '<p class="empty">메모에서 찾지 못했습니다.</p>';
+let agendas = [], selected = null;
+
+function showTab(name) {
+  document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
+  ['prep', 'memo', 'records', 'examples'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== name));
+  if (name === 'memo') renderMemo();
+  if (name === 'records') renderRecords();
+}
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+$('date').value = new Date().toISOString().slice(0, 10);
+
+const copyBtn = (btn, text) => navigator.clipboard.writeText(text).then(() => { btn.textContent = '복사됨'; });
+const agendaCards = as => as.map((a, i) => `<div class="agenda"><h3>의제 ${i + 1}. ${esc(a.title)}</h3><div class="why">${esc(a.why)}</div><ol>${a.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ol></div>`).join('');
+function evalCheck(input, as) {
+  const f = fabricatedEvals(input, agendaText(as));
+  return f.length ? `<span class="bad">⚠ 메모에 없는 평가 표현: ${esc(f.join(', '))}</span>` : '<span class="ok">✓ 메모에 없는 평가를 지어내지 않음</span>';
+}
+
+// 캡처용 전체 보기: 세 화면을 한 장에 펼침 (주소 끝 #capture 로도 열림)
+function setCapture(on) {
+  document.body.classList.toggle('all', on);
+  $('capture').textContent = on ? '탭 보기로 돌아가기' : '캡처용 전체 보기';
+  if (on) { renderMemo(); renderRecords(); }
+}
+$('capture').onclick = () => setCapture(!document.body.classList.contains('all'));
+
+// ① 면담 준비
+let exIdx = 0;
+document.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => {
+  const ex = EXAMPLES[exIdx = +b.dataset.ex];
+  $('target').value = ex.target; $('purpose').value = ex.purpose; $('work').value = ex.work;
+});
+$('make').onclick = async () => {
+  const text = $('work').value.trim();
+  $('prep-msg').innerHTML = ''; $('prep-out').innerHTML = '';
+  if (!text) return $('work').focus();
+  const bad = guard(text + ' ' + $('target').value);
+  if (bad) return $('prep-msg').innerHTML = `<div class="err">${bad}</div>`;
+  $('make').disabled = true;
+  const t0 = performance.now();
+  $('prep-out').innerHTML = '<p class="empty">의제를 정리하는 중…</p>';
+  await new Promise(r => setTimeout(r, 400 + Math.random() * 600)); // 목업: LLM 호출 지연 흉내
+  agendas = makeAgendas(text, $('purpose').value);
+  const sec = ((performance.now() - t0) / 1000).toFixed(1);
+  $('prep-out').innerHTML = agendaCards(agendas)
+    + `<div class="row"><span class="meta">응답 ${sec}초 ${sec <= 10 ? '✓ 10초 이내' : '✗ 10초 초과'} · ${evalCheck(text, agendas)}</span><button id="copy-agenda">복사</button><button id="go-memo" class="primary">이 의제로 면담 메모 시작 →</button></div>`;
+  $('copy-agenda').onclick = e => copyBtn(e.target, agendaText(agendas));
+  $('go-memo').onclick = () => showTab('memo');
+  $('make').disabled = false;
+};
+
+// ② 면담 메모
+function renderMemo() {
+  $('memo-info').innerHTML = `대상 <b>${esc($('target').value || '미입력')}</b> · 면담일 <b>${esc($('date').value)}</b> · 목적 <b>${esc($('purpose').value)}</b>`;
+  $('memo-agendas').innerHTML = agendas.length
+    ? agendas.map((a, i) => `<div class="agenda"><label class="done"><input type="checkbox" data-i="${i}" ${a.done ? 'checked' : ''}>다룸</label><h3>의제 ${i + 1}. ${esc(a.title)}</h3><ol>${a.questions.map(q => `<li>${esc(q)}</li>`).join('')}</ol></div>`).join('')
+    : '<p class="empty" style="margin-top:12px">준비한 의제가 없습니다. ① 면담 준비에서 의제를 만들면 여기에 표시됩니다. 의제 없이도 메모할 수 있습니다.</p>';
+  $('memo-agendas').querySelectorAll('input[data-i]').forEach(c => c.onchange = () => agendas[c.dataset.i].done = c.checked);
+}
+$('memo-sample').onclick = () => $('memo').value = EXAMPLES[exIdx].memo;
+$('save').onclick = () => {
+  const memo = $('memo').value.trim();
+  $('memo-msg').innerHTML = '';
+  if (!memo) return $('memo').focus();
+  const bad = guard(memo);
+  if (bad) return $('memo-msg').innerHTML = `<div class="err">${bad}</div>`;
+  const rec = { id: Date.now(), target: $('target').value.trim() || '미입력', date: $('date').value, purpose: $('purpose').value,
+                agendas: agendas.map(a => ({ title: a.title, done: a.done })), memo, summary: summarize(memo) };
+  saveRecords([rec, ...loadRecords()]);
+  selected = rec.id; $('memo').value = ''; agendas = []; $('work').value = ''; $('prep-out').innerHTML = '';
+  showTab('records');
+};
+
+// ③ 면담 기록
+function recordText(r) {
+  const s = r.summary;
+  return `[1:1 면담 기록] ${r.date} · ${r.target} · ${r.purpose}\n`
+    + `\n■ 의제\n${r.agendas.map(a => `- ${a.title} (${a.done ? '다룸' : '못 다룸'})`).join('\n') || '- 없음'}`
+    + `\n\n■ 합의 사항\n${s.agreed.map(x => '- ' + x).join('\n') || '- 없음'}`
+    + `\n\n■ 후속 조치\n${s.actions.map(a => `- [${a.who} / ${a.due}] ${a.text}`).join('\n') || '- 없음'}`
+    + `\n\n■ 다음 의제\n${s.next.map(x => '- ' + x).join('\n') || '- 없음'}`;
+}
+function renderRecords() {
+  const rs = loadRecords();
+  if (!rs.some(r => r.id === selected)) selected = rs[0]?.id;
+  $('rec-list').innerHTML = rs.length
+    ? rs.map(r => `<button data-id="${r.id}" aria-current="${r.id === selected}">${esc(r.date)} · ${esc(r.target)}<br><small>${esc(r.purpose)}</small></button>`).join('')
+    : '<p class="empty">아직 기록이 없습니다.</p>';
+  $('rec-list').querySelectorAll('[data-id]').forEach(b => b.onclick = () => { selected = +b.dataset.id; renderRecords(); });
+  const r = rs.find(x => x.id === selected);
+  if (!r) return $('rec-detail').innerHTML = '<p class="empty">② 면담 메모에서 저장하면 여기에 기록됩니다.</p>';
+  const s = r.summary;
+  $('rec-detail').innerHTML = `<div class="info">대상 <b>${esc(r.target)}</b> · 면담일 <b>${esc(r.date)}</b> · 목적 <b>${esc(r.purpose)}</b><br>
+      ${s.ok ? '<span class="ok">✓ 필수 항목(합의·후속 조치·다음 의제) 모두 있음</span>' : '<span class="bad">⚠ 필수 항목 일부가 메모에 없음 — 아래 빈 항목을 확인하세요</span>'}</div>
+    <h3>의제</h3>${r.agendas.length ? '<ul>' + r.agendas.map(a => `<li>${esc(a.title)} — ${a.done ? '<span class="ok">다룸</span>' : '<span class="bad">못 다룸</span>'}</li>`).join('') + '</ul>' : '<p class="empty">준비한 의제 없음</p>'}
+    <h3>합의 사항</h3>${ul(s.agreed)}
+    <h3>후속 조치 (담당 · 기한)</h3>${ul(s.actions.map(a => `[${a.who} / ${a.due}] ${a.text}`))}
+    <h3>다음 의제</h3>${ul(s.next)}
+    <h3>기타 논의</h3>${ul(s.other)}
+    <details><summary>원문 메모 보기</summary><pre>${esc(r.memo)}</pre></details>
+    <div class="row"><button id="rec-del">삭제</button><button id="rec-copy" class="primary">복사</button></div>`;
+  $('rec-copy').onclick = e => copyBtn(e.target, recordText(r));
+  $('rec-del').onclick = () => { if (confirm('이 기록을 삭제할까요?')) { saveRecords(rs.filter(x => x.id !== r.id)); selected = null; renderRecords(); } };
+}
+
+// 예시 검증: 가상 메모 2건을 ① 기능에 그대로 넣은 결과 (판정은 화면에서만, 저장 안 함)
+$('ex-out').innerHTML = EXAMPLES.map((ex, i) => {
+  const as = makeAgendas(ex.work, ex.purpose), nq = as.reduce((n, a) => n + a.questions.length, 0);
+  return `<div class="ex"><h3 style="margin:0">예시 ${i + 1}. ${esc(ex.target)} · 면담 목적: ${esc(ex.purpose)}</h3>
+    <label>입력: 가상 팀원 업무 메모</label><pre>${esc(ex.work)}</pre>
+    <label>출력: 의제 ${as.length}개 · 질문 초안 ${nq}개</label>${agendaCards(as)}
+    <div class="check">${as.length === 3 ? '<span class="ok">✓ 의제 3개 생성</span>' : '<span class="bad">⚠ 의제 3개 아님</span>'} · ${evalCheck(ex.work, as)}</div>
+    <div class="check">적합 판정 <select aria-label="예시 ${i + 1} 적합 판정"><option>미판정</option><option>적합</option><option>부적합</option></select>
+      <span class="empty">판정자: 미정 — 월요일 PM 확인</span></div></div>`;
+}).join('');
+
+showTab('prep');
+if (location.hash === '#capture') setCapture(true);
+
+// ---------- 자가 점검: 주소 뒤에 #test 를 붙여 열면 콘솔에 결과 출력 ----------
+if (location.hash === '#test') {
+  console.assert(findPII('연락처 010-1234-5678').includes('휴대전화 번호'), 'phone');
+  console.assert(findPII('900101-1234567').includes('주민등록번호'), 'rrn');
+  console.assert(findPII('a@b.com').includes('이메일 주소'), 'email');
+  console.assert(findPII('A팀원이 마감을 놓쳤다').length === 0, 'no false PII');
+  console.assert(JUDGE.test('A팀원 등급 매겨줘') && !JUDGE.test('목표 점검 면담 준비'), 'judge');
+  const a = makeAgendas('B과제 마감이 2일 늦어질 것 같음. 범위가 불명확함. 야근 3회. 교육 관심.', '업무 피드백');
+  console.assert(a.length === 3 && a[0].title === '일정·마감 이슈 점검', 'agendas from memo');
+  console.assert(makeAgendas('특이사항 없음', '목표 점검').length === 3, 'agendas fallback to purpose');
+  const s = summarize('B과제 마감은 20일로 하기로 합의했다.\nA팀원이 12월 13일까지 공유한다.\n다음 면담에서 교육을 논의한다.');
+  console.assert(s.ok && s.actions[0].who === 'A팀원' && s.actions[0].due === '12월 13일', 'summary');
+  console.assert(!summarize('그냥 이야기만 했다.').ok, 'summary missing parts');
+  for (const ex of EXAMPLES) {
+    const as = makeAgendas(ex.work, ex.purpose);
+    console.assert(as.length === 3 && as.every(x => x.questions.length > 0), 'example agendas ' + ex.target);
+    console.assert(fabricatedEvals(ex.work, agendaText(as)).length === 0, 'example no fabricated eval ' + ex.target);
+    console.assert(summarize(ex.memo).ok, 'example memo summary ' + ex.target);
+  }
+  console.assert(fabricatedEvals('마감 지연', '업무 태도가 미흡합니다').join() === '미흡,태도가', 'detects fabricated eval');
+  console.assert(fabricatedEvals('성과가 부족하다고 함', '부족한 부분을 물어보세요').length === 0, 'eval word from input is ok');
+  console.log('self-check done');
+}
+</script>
+</body>
+</html>
